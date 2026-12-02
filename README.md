@@ -16,9 +16,9 @@ Open `/admin/login` to sign in. Failed passwords are limited to five attempts pe
 
 Production traffic must use HTTPS. The Next.js proxy redirects non-HTTPS requests in production; configure the HTTPS-terminating reverse proxy to overwrite incoming `x-forwarded-proto` with the actual protocol.
 
-## Install SIA MARKET on phones and computers
+## Install SIA apps on phones and computers
 
-SIA MARKET is a Progressive Web App (PWA): the customer, landlord, company, driver, and admin experiences are available from the same installable app. Deploy the site over HTTPS, open it in a supported browser, and choose **Install app**. On iPhone or iPad, open the site in Safari and use **Share → Add to Home Screen**. On Android, use the browser menu and choose **Install app** or **Add to Home screen**. On a computer, use the install icon in Chrome or Edge, or choose **Install SIA MARKET** from the browser menu. This installs the website as an app; it does not publish separate native apps to the Apple App Store or Google Play.
+The download hub at `/` links to four role-specific Progressive Web Apps (PWAs): `/customer`, `/company`, `/landlord`, and `/driver`. Open an app and use its **Install app** button or your browser's install option. Each route has its own manifest, app name, start URL, and theme color. On iPhone or iPad, open the route in Safari and use **Share → Add to Home Screen**. On Android, use the browser menu and choose **Install app** or **Add to Home screen**. On a computer, use the install icon in Chrome or Edge, or choose the app name from the browser menu. The installable apps require HTTPS and an internet connection; they are web apps, not separate Apple App Store or Google Play packages.
 
 ## Getting Started
 

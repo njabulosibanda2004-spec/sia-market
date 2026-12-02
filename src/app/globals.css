@@ -103,3 +103,49 @@ button { cursor:pointer; }
 .pwa-install-close { width:100%; height:42px; margin-top:20px; border:0; border-radius:8px; background:var(--green); color:#fff; font-weight:800; }
 @media(max-width:700px){.pwa-install-button{right:14px;bottom:78px}.pwa-install-error{right:14px;bottom:132px}}
 @supports(padding:max(0px)){.pwa-install-button{bottom:max(22px,env(safe-area-inset-bottom))}@media(max-width:700px){.pwa-install-button{bottom:max(78px,calc(env(safe-area-inset-bottom) + 70px))}}}
+
+.sidebar nav a { height:46px; border-radius:10px; display:flex; align-items:center; gap:12px; padding:0 12px; color:#738078; font-size:14px; font-weight:700; text-decoration:none; }
+.sidebar nav a:hover { background:#f4f7f5; color:var(--green); }
+.company-products-panel { margin-bottom:14px; }
+.company-product-row,.landlord-property-row { min-height:62px; display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:14px; border-top:1px solid var(--line); }
+.company-product-row div,.landlord-property-row div { min-width:0; display:grid; gap:4px; }
+.company-product-row b,.landlord-property-row b { font-size:13px; }
+.company-product-row small,.landlord-property-row small { overflow:hidden; color:var(--muted); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.company-product-row strong,.landlord-property-row strong { color:var(--green); font-size:14px; white-space:nowrap; }
+.company-product-row > span { color:var(--muted); font-size:11px; white-space:nowrap; }
+.landlord-property-row strong small { font-size:10px; font-weight:500; }
+.availability-toggle { min-height:36px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:12px; font-weight:800; white-space:nowrap; }
+.availability-toggle.online { border-color:#bcdccb; color:var(--green); }
+.availability-toggle.offline { border-color:#e8cfc9; color:#a7463c; }
+.app-hub-page { width:min(1080px,100%); min-height:100vh; align-self:center; padding:clamp(24px,6vw,72px); }
+.app-hub-header { display:flex; align-items:center; gap:13px; }
+.app-hub-header .brand-mark { width:46px; height:46px; font-size:23px; }
+.app-hub-header p { margin:0 0 3px; color:var(--green); font-size:11px; font-weight:800; letter-spacing:1px; }
+.app-hub-header h1 { margin:0; font-size:clamp(24px,4vw,36px); letter-spacing:-1px; }
+.app-hub-intro { margin:34px 0 20px; }
+.app-hub-intro p { margin:0 0 6px; font-size:clamp(16px,2.4vw,20px); font-weight:700; }
+.app-hub-intro span,.app-hub-footer { color:var(--muted); font-size:13px; line-height:1.55; }
+.app-hub-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
+.app-hub-card { min-width:0; display:flex; flex-direction:column; padding:22px; border:1px solid var(--line); border-radius:14px; background:#fff; box-shadow:0 5px 18px #16201808; }
+.app-hub-card-top { display:flex; align-items:center; gap:10px; }
+.app-hub-icon { width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:11px; background:#eaf4ef; color:var(--green); }
+.app-hub-card.company .app-hub-icon { background:#edf3ef; color:#0d4f33; }
+.app-hub-card.landlord .app-hub-icon { background:#edf4ef; color:#4e8067; }
+.app-hub-card.driver .app-hub-icon { background:#edf2f7; color:#477da8; }
+.app-hub-label { color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.8px; }
+.app-hub-card h2 { margin:17px 0 7px; font-size:20px; letter-spacing:-.3px; }
+.app-hub-card > p { min-height:40px; margin:0 0 18px; color:var(--muted); font-size:13px; line-height:1.55; }
+.app-hub-link { min-height:42px; margin-top:auto; padding:0 12px; display:flex; align-items:center; justify-content:space-between; gap:9px; border-radius:8px; background:var(--green); color:#fff; font-size:12px; font-weight:800; text-decoration:none; }
+.app-hub-link:hover { background:var(--green-dark); }
+.app-hub-footer { margin:20px 0 0; }
+@media(max-width:700px) {
+  .sidebar nav { grid-template-columns:1fr; }
+  .sidebar nav a { height:50px; justify-content:center; padding:0; }
+  .sidebar nav a span { display:block; }
+  .app-hub-page { padding:24px 16px 38px; }
+  .app-hub-grid { grid-template-columns:1fr; gap:12px; }
+  .app-hub-card { padding:18px; }
+  .app-hub-card > p { min-height:0; }
+  .company-product-row,.landlord-property-row { grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:8px 0; }
+  .company-product-row > span { grid-column:1/-1; }
+}
