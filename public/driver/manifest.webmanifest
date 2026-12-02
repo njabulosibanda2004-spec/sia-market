@@ -2,17 +2,16 @@
   "id": "/driver",
   "name": "SIA Driver",
   "short_name": "SIA Driver",
-  "description": "Accept delivery trips, set availability, and track earnings.",
+  "description": "Manage your deliveries, trips, and driver earnings.",
   "start_url": "/driver",
   "scope": "/driver",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f5f7f5",
-  "theme_color": "#477da8",
+  "theme_color": "#7952b5",
   "categories": ["business", "productivity"],
   "icons": [
-    { "src": "/icons/sia-market-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/sia-market-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/sia-market-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icons/driver-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/driver-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

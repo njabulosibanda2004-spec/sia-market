@@ -16,9 +16,31 @@ Open `/admin/login` to sign in. Failed passwords are limited to five attempts pe
 
 Production traffic must use HTTPS. The Next.js proxy redirects non-HTTPS requests in production; configure the HTTPS-terminating reverse proxy to overwrite incoming `x-forwarded-proto` with the actual protocol.
 
-## Install SIA apps on phones and computers
+## Separate SIA apps
 
-The download hub at `/` links to four role-specific Progressive Web Apps (PWAs): `/customer`, `/company`, `/landlord`, and `/driver`. Open an app and use its **Install app** button or your browser's install option. Each route has its own manifest, app name, start URL, and theme color. On iPhone or iPad, open the route in Safari and use **Share → Add to Home Screen**. On Android, use the browser menu and choose **Install app** or **Add to Home screen**. On a computer, use the install icon in Chrome or Edge, or choose the app name from the browser menu. The installable apps require HTTPS and an internet connection; they are web apps, not separate Apple App Store or Google Play packages.
+The download hub is available at `/` and `/download`. It links to four separately installable Progressive Web Apps (PWAs): `/customer`, `/company`, `/landlord`, and `/driver`. Each app has its own manifest, name, 192/512 px icons, theme color, start URL, scope, and browser install identity. The independent manifest IDs and scopes prevent one app's installation from replacing another.
+
+Open an app and use its **Install** button. On iPhone or iPad, open the route in Safari and use **Share → Add to Home Screen**. On Android, use Chrome's menu and choose **Install app** or **Add to Home screen**. On a computer, use the install icon in Chrome or Edge's address bar. Install requires HTTPS. These are installable web apps, not separate Apple App Store or Google Play packages.
+
+## Supabase role accounts and data isolation
+
+The four role apps require a Supabase session and a matching role profile before rendering account data. Their Auth cookie names and paths are separate per app. Row-level security policies in `supabase/schema.sql` enforce data ownership in the database; client-side filtering is not the security boundary. Company accounts can read all orders and driver/landlord profiles, so public Company registration is disabled and Company access must be provisioned by an administrator.
+
+1. Create a Supabase project and configure phone authentication/SMS for phone accounts.
+2. Before building, copy `.env.example` to your local configuration or set the values in deployment settings. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`; Next.js bundles these public values into the client build. The anon key is intended for browser use; do not put a Supabase service-role key in the app.
+3. Run `supabase/schema.sql` in the Supabase SQL Editor to create the profiles, app data tables, signup trigger, and RLS policies.
+4. Register Customer, Landlord, and Driver accounts in their respective apps using an E.164 phone number (for Zimbabwe, for example, `+263...`) and a password of at least 10 characters. If phone confirmation is enabled, enter the SMS code.
+5. Create a Company Auth user in the Supabase Dashboard. Then assign the Company role to that user's profile in the SQL Editor:
+
+   ```sql
+   update public.profiles p
+   set role = 'company'
+   from auth.users u
+   where p.id = u.id
+     and lower(u.email) = lower('company-admin@example.com');
+   ```
+
+The profile role column is not client-writable. The signup trigger only accepts Customer, Landlord, or Driver roles; it never grants Company access from user-supplied metadata. Records shown in each dashboard come from Supabase and are restricted by RLS. No sample account credentials or passwords are included.
 
 ## Getting Started
 

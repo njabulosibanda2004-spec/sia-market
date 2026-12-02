@@ -8,6 +8,24 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 
+type InstallPlatform = "ios" | "desktop-chromium" | "other";
+
+function getInstallPlatform(): InstallPlatform {
+  const userAgent = navigator.userAgent;
+  const isAppleMobile =
+    /iPhone|iPad|iPod/i.test(userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isAppleMobile) return "ios";
+
+  const isDesktop = !/Android|iPhone|iPad|iPod/i.test(userAgent);
+  if (isDesktop && /Chrome|Edg/i.test(userAgent)) return "desktop-chromium";
+  return "other";
+}
+
+function subscribeToInstallPlatform(): () => void {
+  return () => {};
+}
+
 function isAppInStandaloneMode(): boolean {
   const isStandalone = window.matchMedia("(display-mode: standalone)").matches;
   const isIosStandalone =
@@ -21,7 +39,7 @@ function subscribeToStandaloneMode(onChange: () => void): () => void {
   return () => mediaQuery.removeEventListener("change", onChange);
 }
 
-export default function InstallAppButton() {
+export default function InstallAppButton({ appName }: { appName: string }) {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [appInstalled, setAppInstalled] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
@@ -31,7 +49,11 @@ export default function InstallAppButton() {
     isAppInStandaloneMode,
     () => false,
   );
-  const isInstalled = isStandalone || appInstalled;
+  const installPlatform = useSyncExternalStore(
+    subscribeToInstallPlatform,
+    getInstallPlatform,
+    () => "other",
+  );
 
   useEffect(() => {
     function handleInstallPrompt(event: Event) {
@@ -67,29 +89,38 @@ export default function InstallAppButton() {
       if (choice.outcome === "accepted") {
         setAppInstalled(true);
       } else {
-        setError("Installation was cancelled. You can install SIA MARKET later.");
+        setShowInstructions(true);
       }
-    } catch {
+    } catch (installError) {
+      console.error(`Could not open the ${appName} installation prompt.`, installError);
       setInstallPrompt(null);
-      setError("The install prompt could not be opened. Use your browser menu to install.");
+      setError("The install prompt could not be opened. Use your browser's install option.");
       setShowInstructions(true);
     }
   }
 
-  if (isInstalled) {
-    return null;
+  if (isStandalone || appInstalled) {
+    return (
+      <button className="pwa-install-button installed" disabled type="button">
+        <Download size={18} aria-hidden="true" />
+        <span>App Installed ✓</span>
+      </button>
+    );
   }
 
   return (
     <>
-      <button
-        className="pwa-install-button"
-        type="button"
-        onClick={installApp}
-        aria-haspopup={installPrompt ? undefined : "dialog"}
-      >
-        <Download size={17} aria-hidden="true" />
-        <span>Install app</span>
+      <button className="pwa-install-button" onClick={installApp} type="button">
+        <Download size={19} aria-hidden="true" />
+        <span>
+          {installPrompt
+            ? `Install ${appName}`
+            : installPlatform === "ios"
+              ? "Tap Share > Add to Home Screen"
+              : installPlatform === "desktop-chromium"
+                ? "Click Install icon in address bar > Install"
+                : `Install ${appName}`}
+        </span>
       </button>
       {error && (
         <p className="pwa-install-error" role="status">
@@ -100,65 +131,27 @@ export default function InstallAppButton() {
         </p>
       )}
       {showInstructions && (
-        <div
-          className="pwa-install-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowInstructions(false);
-            }
-          }}
-        >
-          <section
-            className="pwa-install-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pwa-install-title"
-          >
+        <div className="pwa-install-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setShowInstructions(false);
+        }}>
+          <section className="pwa-install-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title">
             <div className="pwa-install-dialog-heading">
-              <div>
-                <span className="pwa-install-dialog-icon"><Download size={19} /></span>
-                <h2 id="pwa-install-title">Install SIA MARKET</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowInstructions(false)}
-                aria-label="Close install instructions"
-              >
-                <X size={19} />
-              </button>
-            </div>
-            <p className="pwa-install-description">
-              Add SIA MARKET to your device for quick access to shopping, housing, business,
-              driver, and admin areas.
-            </p>
-            <div className="pwa-install-platform">
-              <strong>iPhone or iPad</strong>
-              <ol>
-                <li>Open this page in Safari and tap Share.</li>
-                <li>Choose <strong>Add to Home Screen</strong>, then tap Add.</li>
-              </ol>
+              <div><span className="pwa-install-dialog-icon"><Download size={19} /></span><h2 id="pwa-install-title">Install {appName}</h2></div>
+              <button type="button" onClick={() => setShowInstructions(false)} aria-label="Close install instructions"><X size={19} /></button>
             </div>
             <div className="pwa-install-platform">
-              <strong>Android phone or tablet</strong>
-              <ol>
-                <li>Open this page in Chrome and open the browser menu.</li>
-                <li>Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-              </ol>
+              <strong>iPhone or iPad · Safari</strong>
+              <ol><li>Tap <strong>Share</strong>.</li><li>Choose <strong>Add to Home Screen</strong>, then tap Add.</li></ol>
             </div>
             <div className="pwa-install-platform">
-              <strong>Windows, Mac, or Linux computer</strong>
-              <ol>
-                <li>Open this page in Chrome or Microsoft Edge.</li>
-                <li>Use the address-bar install icon or choose <strong>Install SIA MARKET</strong> in the browser menu.</li>
-              </ol>
+              <strong>Android · Chrome</strong>
+              <ol><li>Open the browser menu.</li><li>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li></ol>
             </div>
-            <button
-              className="pwa-install-close"
-              type="button"
-              onClick={() => setShowInstructions(false)}
-            >
-              Got it
-            </button>
+            <div className="pwa-install-platform">
+              <strong>Laptop · Chrome or Edge</strong>
+              <ol><li>Click the <strong>Install</strong> icon in the address bar.</li><li>Choose <strong>Install {appName}</strong>.</li></ol>
+            </div>
+            <button className="pwa-install-close" type="button" onClick={() => setShowInstructions(false)}>Got it</button>
           </section>
         </div>
       )}
