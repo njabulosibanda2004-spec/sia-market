@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AdminLoginForm from "./login-form";
+import AdminAuthScreen from "./admin-auth-screen";
 
 export const metadata: Metadata = {
   title: "Admin Login | SIA MARKET",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLoginPage() {
-  return <AdminLoginForm />;
+  return <AdminAuthScreen />;
 }

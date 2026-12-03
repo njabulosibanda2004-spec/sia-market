@@ -2,29 +2,22 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { clearSession } from "@/lib/local-auth";
 
 export default function AdminLogoutButton() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  async function logout() {
+  function logout() {
     setError("");
     setIsLoggingOut(true);
 
     try {
-      const response = await fetch("/api/admin/logout", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      if (!response.ok) {
-        setError("Unable to log out. Please try again.");
-        return;
-      }
+      clearSession();
       router.replace("/admin/login");
-      router.refresh();
-    } catch {
-      setError("Unable to log out. Please try again.");
+    } catch (logoutError) {
+      setError(logoutError instanceof Error ? logoutError.message : "Unable to log out. Please try again.");
     } finally {
       setIsLoggingOut(false);
     }
