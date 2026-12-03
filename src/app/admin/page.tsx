@@ -1,10 +1,9 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { appRoles, clearSession, setSession, useSessionSnapshot, type AppRole, type UserRole } from "@/lib/local-auth";
+import { clearSession, setSession, useSessionSnapshot, type UserRole } from "@/lib/local-auth";
 import {
-  createAccount,
   deleteAccount,
   listAccounts,
   renameAccount,
@@ -30,9 +29,6 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [newRole, setNewRole] = useState<AppRole>("customer");
-  const [newName, setNewName] = useState("");
-  const [newPassword, setNewPassword] = useState("");
 
   const refreshAccounts = useCallback(async () => {
     const users = await listAccounts();
@@ -42,9 +38,9 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (!sessionSnapshot.ready) return;
     const session = sessionSnapshot.session;
-    if (!session || session.role !== "admin") {
+    if (!session || session.role !== "admin" || !session.isMainAdmin) {
       if (session) clearSession();
-      router.replace("/login");
+      router.replace("/admin/login");
       return;
     }
     let active = true;
@@ -63,25 +59,6 @@ export default function AdminDashboardPage() {
       active = false;
     };
   }, [refreshAccounts, router, sessionSnapshot]);
-
-  async function createUser(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await createAccount(newRole, newName, newPassword);
-      setNewName("");
-      setNewPassword("");
-      setNotice(`${roleLabels[newRole]} account created.`);
-      await refreshAccounts();
-    } catch (createError) {
-      console.error("Could not create the local account.", createError);
-      setError(createError instanceof Error ? createError.message : "Unable to create account.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function renameUser(user: PublicUser, form: HTMLFormElement) {
     const formData = new FormData(form);
@@ -140,7 +117,7 @@ export default function AdminDashboardPage() {
     }
   }
 
-  if (!sessionSnapshot.ready || !admin) {
+  if (!sessionSnapshot.ready || !admin || !admin.isMainAdmin) {
     return <main className="app-loading">Checking Admin access...</main>;
   }
 
@@ -154,45 +131,6 @@ export default function AdminDashboardPage() {
         <AdminLogoutButton />
       </header>
       <div className="admin-dashboard-content">
-        <section className="admin-dashboard-section">
-          <h2>Create Account</h2>
-          <p>Only Admin can create Customer, Company, Landlord, and Driver accounts.</p>
-          <form className="admin-account-create-form" onSubmit={createUser}>
-            <label>
-              Role
-              <select value={newRole} onChange={(event) => setNewRole(event.target.value as AppRole)}>
-                {appRoles.map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}
-              </select>
-            </label>
-            <label>
-              Name
-              <input
-                autoComplete="off"
-                maxLength={80}
-                onChange={(event) => setNewName(event.target.value)}
-                required
-                value={newName}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                autoComplete="new-password"
-                minLength={10}
-                maxLength={256}
-                onChange={(event) => setNewPassword(event.target.value)}
-                required
-                type="password"
-                value={newPassword}
-              />
-              <small>Use at least 10 characters.</small>
-            </label>
-            <button className="admin-login-submit" disabled={busy} type="submit">
-              {busy ? "Saving..." : "Create Account"}
-            </button>
-          </form>
-        </section>
-
         <section className="admin-dashboard-section">
           <div className="admin-users-heading">
             <div>
@@ -220,6 +158,7 @@ export default function AdminDashboardPage() {
                 <article className="admin-account-card" key={`${user.role}-${user.id}`}>
                   <div className="admin-account-summary">
                     <span className={`admin-role-badge role-${user.role}`}>{roleLabels[user.role]}</span>
+                    <small>{user.email}</small>
                     <small>Created {new Date(user.createdAt).toLocaleDateString()}</small>
                   </div>
                   <form
@@ -261,7 +200,7 @@ export default function AdminDashboardPage() {
                     onClick={() => void removeUser(user)}
                     type="button"
                   >
-                    {user.role === "admin" ? "Only Admin cannot be deleted" : "Delete account"}
+                    {user.role === "admin" ? "Main Admin cannot be deleted" : "Delete account"}
                   </button>
                 </article>
               ))}
@@ -269,11 +208,11 @@ export default function AdminDashboardPage() {
           )}
         </section>
         <section className="admin-dashboard-section">
-          <h2>Local account storage</h2>
+          <h2>Main Admin account</h2>
           <p>
-            Passwords are stored as salted PBKDF2 hashes in IndexedDB. This database and its session are
-            local to this browser profile; browser storage can be inspected, modified, or cleared and is
-            not a server-enforced security boundary.
+            You are the first Admin account registered on this browser. Accounts and password hashes are
+            stored in localStorage. Browser storage can be inspected, modified, or cleared and is not a
+            server-enforced security boundary.
           </p>
         </section>
       </div>

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import AdminAuthScreen from "./admin-auth-screen";
+import RoleAuthScreen from "../../role-auth-screen";
 
 export const metadata: Metadata = {
-  title: "Admin Login | SIA MARKET",
+  title: "Admin Login / Sign Up | SIA MARKET",
   robots: { index: false, follow: false },
 };
 
 export default function AdminLoginPage() {
-  return <AdminAuthScreen />;
+  return <RoleAuthScreen role="admin" />;
 }

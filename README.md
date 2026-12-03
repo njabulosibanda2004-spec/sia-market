@@ -11,11 +11,13 @@ The download hub is available at `/` and `/download`. Each app has its own manif
 
 ## Local accounts
 
-The first visit to `/admin/login` creates the single Admin account for that browser. Choose a name and a password of at least 10 characters containing a letter, a number, and a symbol. There is no default credential or setup password. After creation, Admin can provision Customer, Company, Landlord, and Driver accounts, edit names, reset passwords, and delete non-Admin accounts.
+Every app login page offers **Login** and **Create Account / Sign Up**. New accounts require a full name, email, password, and role (Customer, Company, Landlord, Driver, or Admin). Email addresses are unique across roles. After signup, log in with the same email and password; login routes to the dashboard for the account's role.
 
-Users sign in at their app's `/login` route with name and password. Passwords are salted PBKDF2-SHA-256 hashes in the browser's IndexedDB database named `sia_db`; the session contains only the user's ID, name, and role in `sessionStorage`.
+The first Admin signup in a browser becomes the Main Admin. Further Admin signups are blocked. The Main Admin can rename accounts, reset their passwords, and delete non-Admin accounts from `/admin`; there is no default password or setup credential. Admin passwords must be at least 10 characters and contain a letter, number, and symbol.
 
-**Important limitation:** this is browser-local storage, not a server database or a secure authentication boundary. People with access to the browser profile or developer tools can inspect, change, or clear its data. Accounts and records do not synchronize across devices or unrelated browser profiles. Do not use this design for sensitive or production data without server-side authentication and authorization.
+Accounts and salted PBKDF2-SHA-256 password hashes are stored in the browser's `localStorage` database under `sia_db`. The session, containing the user's ID, name, email, role, and Main Admin flag, is stored under `sia_session`. Failed login attempts are rate-limited in the same local database.
+
+**Important limitation:** this is browser-local storage, not a server database or a secure authentication boundary. People with access to the browser profile or developer tools can inspect, change, or clear its data. Accounts and records do not synchronize across devices or unrelated browser profiles, and local-only login cannot securely protect production data. Do not use it for sensitive or production data without server-side authentication and authorization.
 
 The app's HTTPS redirect is enabled in production. For local development:
 

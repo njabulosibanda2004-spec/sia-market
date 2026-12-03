@@ -42,10 +42,13 @@ export default function DownloadHubPage() {
           <p>SIA MARKET</p>
           <h1>Download your app</h1>
         </div>
+        <Link className="app-hub-admin-link" href="/admin/login">
+          Admin Login / Admin Sign Up
+        </Link>
       </header>
       <section className="app-hub-intro">
         <p>Four separate SIA apps. Install only the one you need.</p>
-        <span>Each app keeps its own icon, sign-in session, and secure account area.</span>
+        <span>Each app keeps its own icon and personal account area.</span>
       </section>
       <section className="app-hub-grid" aria-label="Download SIA MARKET apps">
         {apps.map((app) => (

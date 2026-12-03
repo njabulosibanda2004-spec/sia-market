@@ -7,7 +7,9 @@ export type UserRole = AppRole | "admin";
 export type SessionUser = {
   id: string;
   name: string;
+  email: string;
   role: UserRole;
+  isMainAdmin: boolean;
 };
 
 const sessionKey = "sia_session";
@@ -20,31 +22,45 @@ function isUserRole(value: unknown): value is UserRole {
   return value === "admin" || appRoles.includes(value as AppRole);
 }
 
+function isSessionUser(value: unknown): value is SessionUser {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "email" in value &&
+    typeof value.email === "string" &&
+    "role" in value &&
+    isUserRole(value.role) &&
+    "isMainAdmin" in value &&
+    typeof value.isMainAdmin === "boolean"
+  );
+}
+
 export function getSession(): SessionUser | null {
   if (typeof window === "undefined") return null;
-  const value = window.sessionStorage.getItem(sessionKey);
+  const value = window.localStorage.getItem(sessionKey);
   if (!value) return null;
 
   try {
     const parsed: unknown = JSON.parse(value);
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      "id" in parsed &&
-      typeof parsed.id === "string" &&
-      "name" in parsed &&
-      typeof parsed.name === "string" &&
-      "role" in parsed &&
-      isUserRole(parsed.role)
-    ) {
-      return { id: parsed.id, name: parsed.name, role: parsed.role };
+    if (isSessionUser(parsed)) {
+      return {
+        id: parsed.id,
+        name: parsed.name,
+        email: parsed.email,
+        role: parsed.role,
+        isMainAdmin: parsed.isMainAdmin,
+      };
     }
   } catch {
-    window.sessionStorage.removeItem(sessionKey);
+    window.localStorage.removeItem(sessionKey);
     return null;
   }
 
-  window.sessionStorage.removeItem(sessionKey);
+  window.localStorage.removeItem(sessionKey);
   return null;
 }
 
@@ -52,15 +68,21 @@ export function setSession(user: SessionUser): void {
   if (typeof window === "undefined") {
     throw new Error("A browser session is required to sign in.");
   }
-  window.sessionStorage.setItem(sessionKey, JSON.stringify(user));
-  browserSnapshot = { ready: true, session: user };
+  const session: SessionUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    isMainAdmin: user.isMainAdmin,
+  };
+  window.localStorage.setItem(sessionKey, JSON.stringify(session));
+  browserSnapshot = { ready: true, session };
   window.dispatchEvent(new Event(sessionChangeEvent));
 }
 
 export function clearSession(): void {
   if (typeof window === "undefined") return;
-  if (!window.sessionStorage.getItem(sessionKey)) return;
-  window.sessionStorage.removeItem(sessionKey);
+  window.localStorage.removeItem(sessionKey);
   browserSnapshot = { ready: true, session: null };
   window.dispatchEvent(new Event(sessionChangeEvent));
 }
@@ -68,7 +90,7 @@ export function clearSession(): void {
 function subscribeToSession(listener: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const notify = () => {
-    browserSnapshot = serverSnapshot;
+    browserSnapshot = { ready: true, session: getSession() };
     listener();
   };
   window.addEventListener(sessionChangeEvent, notify);
