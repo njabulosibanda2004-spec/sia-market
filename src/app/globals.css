@@ -185,6 +185,54 @@ button { cursor:pointer; }
 .role-shell .sidebar nav a { min-height:44px; display:flex; align-items:center; gap:10px; padding:0 12px; border-radius:9px; color:var(--role-color); font-size:13px; font-weight:700; text-decoration:none; }
 .role-shell .sidebar nav a:hover { background:var(--role-soft); }
 .role-shell .sidebar-user .avatar { flex:none; }
+.role-shell .brand strong { color:var(--role-color); }
+.marketplace-section { margin-bottom:22px; padding:19px; border:1px solid var(--line); border-radius:13px; background:#fff; }
+.marketplace-section > .data-panel-heading { margin-bottom:14px; }
+.marketplace-post-grid,.admin-post-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); gap:13px; }
+.marketplace-post-card,.admin-post-card { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:11px; background:#fff; }
+.marketplace-post-card > img,.admin-post-card > img { display:block; width:100%; height:160px; object-fit:cover; background:#f0f3f0; }
+.marketplace-post-body,.admin-post-body { display:grid; justify-items:start; gap:7px; padding:13px; }
+.marketplace-post-body h3,.admin-post-body h3 { margin:0; font-size:15px; overflow-wrap:anywhere; }
+.marketplace-post-body > strong { color:var(--role-color,var(--green)); font-size:18px; }
+.marketplace-post-body > small,.admin-post-body > small { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+.marketplace-post-body > p { margin:0; color:var(--muted); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.admin-role-badge.role-product { background:#eef5fd; color:#2673c9; }
+.admin-role-badge.role-property { background:#fff5e9; color:#b66519; }
+.admin-role-badge.role-service { background:#f2f4f2; color:#58665d; }
+.marketplace-post-actions,.admin-payment-actions { display:flex; flex-wrap:wrap; gap:7px; padding:0 13px 13px; }
+.marketplace-post-actions button { min-height:36px; }
+.dashboard-work-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.dashboard-work-grid .admin-dashboard-section { min-width:0; margin-top:0; }
+.listing-editor,.payment-request-form { display:grid; gap:12px; margin-top:14px; }
+.listing-editor label,.payment-request-form label { display:grid; gap:6px; color:var(--ink); font-size:12px; font-weight:700; }
+.listing-editor input,.listing-editor select,.listing-editor textarea,.payment-request-form input,.payment-request-form select { width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); font:inherit; font-size:13px; }
+.listing-editor input[type="file"] { padding:8px; font-size:11px; }
+.listing-editor textarea { resize:vertical; }
+.listing-editor-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.listing-editor-actions { display:flex; justify-content:flex-end; gap:8px; }
+.listing-editor-actions button { min-width:104px; }
+.payment-request-form { padding:13px; border:1px solid var(--line); border-radius:9px; background:#f9fbf9; }
+.payment-request-form > p { margin:0; color:var(--muted); font-size:11px; line-height:1.5; }
+.payment-list,.admin-user-list,.admin-payment-list { display:grid; margin:14px 0 0; padding:0; list-style:none; }
+.payment-list li,.admin-user-row,.admin-payment-card { min-width:0; display:flex; align-items:center; gap:12px; padding:13px 0; border-top:1px solid var(--line); }
+.payment-list li > div,.admin-payment-card > div:first-child { min-width:0; display:grid; flex:1; gap:5px; }
+.payment-list li strong,.admin-payment-card strong { font-size:13px; }
+.payment-list li small,.admin-payment-card small { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+.payment-status { width:max-content; padding:5px 8px; border-radius:16px; background:#f2f4f2; color:#58665d; font-size:10px; font-weight:800; text-transform:capitalize; }
+.payment-status.status-pending { background:#fff5e9; color:#a66a1d; }
+.payment-status.status-approved { background:#edf7f1; color:var(--green); }
+.payment-status.status-rejected { background:#fff1ef; color:#a7463c; }
+.premium-status { margin-top:10px!important; padding:9px 10px; border-radius:8px; background:#fff5e9; color:#a66a1d!important; }
+.admin-post-grid { margin-top:15px; grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr)); }
+.admin-post-card { display:flex; flex-direction:column; }
+.admin-post-card .marketplace-post-actions { margin-top:auto; }
+.admin-user-row { flex-wrap:wrap; }
+.admin-user-row > strong { min-width:130px; }
+.admin-user-row > span:not(.admin-role-badge),.admin-user-row > small { color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
+.admin-payment-card { align-items:flex-start; }
+.admin-payment-card .admin-payment-actions { flex:none; flex-direction:column; padding:0; }
+.admin-payment-actions button { min-width:90px; }
+.admin-dashboard-content > .admin-dashboard-section > .admin-post-grid { margin-top:16px; }
 .role-top-actions { position:relative; display:flex; align-items:center; justify-content:flex-end; gap:10px; }
 .role-top-actions .pwa-install-button { position:static; z-index:auto; min-height:48px; padding:0 17px; border-radius:10px; background:var(--role-color); box-shadow:0 5px 16px #1620181a; font-size:14px; }
 .role-top-actions .pwa-install-button span { max-width:min(270px,58vw); white-space:normal; line-height:1.2; text-align:center; }
@@ -253,6 +301,7 @@ button { cursor:pointer; }
 .app-hub-card.driver .app-hub-link { background:#7952b5; }
 @media(max-width:1100px) {
   .data-section-grid { grid-template-columns:1fr; }
+  .dashboard-work-grid { grid-template-columns:1fr; }
 }
 @media(max-width:700px) {
   .role-shell .sidebar nav { display:flex; justify-content:center; }
@@ -267,6 +316,12 @@ button { cursor:pointer; }
   .logout-button { min-height:40px; padding:0 9px; font-size:11px; }
   .role-view { padding:15px 14px 88px; }
   .data-panel { padding:15px; }
+  .marketplace-section { padding:14px; }
+  .admin-payment-card { flex-direction:column; }
+  .admin-payment-card .admin-payment-actions { flex-direction:row; }
+  .admin-user-row { align-items:flex-start; flex-direction:column; gap:6px; }
+  .listing-editor-grid { grid-template-columns:1fr; }
+  .listing-editor-actions { flex-wrap:wrap; }
   .auth-card { padding:23px 19px; }
   .auth-top-actions { align-items:flex-start; flex-wrap:wrap; }
   .auth-top-actions .pwa-install-button span { max-width:210px; }
