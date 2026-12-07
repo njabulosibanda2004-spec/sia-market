@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { uploadPostImage } from "@/lib/supabase/media";
@@ -61,7 +62,13 @@ export default function AdminDashboardPage() {
     void (async () => {
       const supabase = createClient();
       const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
+      if (userError) {
+        if (isAuthSessionMissingError(userError)) {
+          router.replace("/admin/login");
+          return;
+        }
+        throw userError;
+      }
       if (!user) {
         router.replace("/admin/login");
         return;

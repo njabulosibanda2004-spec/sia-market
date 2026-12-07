@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, supabaseSetupMessage } from "@/lib/supabase/config";
+import { getOrCreateOwnProfile } from "@/lib/supabase/profiles";
 import type { UserRole } from "@/lib/supabase/database.types";
 import InstallAppButton from "./install-app-button";
 
@@ -25,6 +26,21 @@ const rolePaths: Record<UserRole, string> = {
   admin: "/admin",
 };
 
+function getSupabaseErrorCode(error: unknown): string | null {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    return typeof error.code === "string" ? error.code : null;
+  }
+  return null;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return typeof error.message === "string" ? error.message : "Unknown Supabase error.";
+  }
+  return "Unknown Supabase error.";
+}
+
 export default function RoleAuthScreen({ role }: { role: UserRole }) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
@@ -43,26 +59,41 @@ export default function RoleAuthScreen({ role }: { role: UserRole }) {
     const supabase = createClient();
 
     void (async () => {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!session || !active) return;
+
       const { data: { user }, error } = await supabase.auth.getUser();
       if (error) throw error;
       if (!user || !active) return;
 
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (profileError) throw profileError;
-      if (profile && active) router.replace(rolePaths[profile.role]);
+      const profile = await getOrCreateOwnProfile(
+        supabase,
+        user,
+        role === "admin" ? "customer" : role,
+      );
+      if (active) {
+        router.replace(rolePaths[profile.role]);
+      }
     })().catch((loadError: unknown) => {
-      console.error("Could not check the signed-in SIA profile.", loadError);
-      if (active) setMessage("We could not check this account. Please try again.");
+      const code = getSupabaseErrorCode(loadError);
+      const detail = getErrorMessage(loadError);
+      console.warn("Could not check the signed-in SIA profile.", { code, message: detail });
+      if (!active) return;
+
+      if (code === "PGRST205" || code === "42P01") {
+        setMessage("The Supabase profiles table is missing. Apply the profile setup SQL, then try again.");
+      } else if (code === "42501") {
+        setMessage("Supabase denied access to your profile. Apply the profile permissions SQL, then try again.");
+      } else {
+        setMessage(`Could not check this account: ${detail}`);
+      }
     });
 
     return () => {
       active = false;
     };
-  }, [configured, router]);
+  }, [configured, role, router]);
 
   function chooseMode(nextMode: "login" | "signup") {
     setMode(nextMode);
@@ -144,6 +175,27 @@ export default function RoleAuthScreen({ role }: { role: UserRole }) {
       console.error("Could not complete Supabase authentication.", authError);
       setMessage(authError instanceof Error ? authError.message : "Unable to continue. Please try again.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signInWithGoogle() {
+    setMessage("");
+    if (!configured) return;
+    setBusy(true);
+
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?role=${role}`,
+        },
+      });
+      if (error) throw error;
+    } catch (authError) {
+      console.error("Could not start Google authentication.", authError);
+      setMessage(authError instanceof Error ? authError.message : "Unable to continue with Google. Please try again.");
       setBusy(false);
     }
   }
@@ -250,6 +302,21 @@ export default function RoleAuthScreen({ role }: { role: UserRole }) {
             {busy ? "Please wait..." : mode === "signup" ? "Create Account" : "Login"}
           </button>
         </form>
+        <div className="auth-divider"><span>OR</span></div>
+        <button
+          className="auth-google-button"
+          disabled={busy || !configured}
+          onClick={signInWithGoogle}
+          type="button"
+        >
+          <svg aria-hidden="true" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.72 7.18l7.62 5.91c4.45-4.11 7.14-10.17 7.14-17.56Z" />
+            <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z" />
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.62-5.91c-2.12 1.42-4.84 2.26-8.28 2.26-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
+          </svg>
+          Continue with Google
+        </button>
         {message && <p className="auth-message" role="status">{message}</p>}
         <p className="auth-setup-note">Your sign-in is secured by Supabase.</p>
       </section>

@@ -153,8 +153,9 @@ export default function RoleDashboard({
     ]);
     if (postResult.error) throw postResult.error;
     if (paymentResult.error) throw paymentResult.error;
-    setPosts(postResult.data);
-    setPayments(paymentResult.data);
+    setPosts(postResult.data ?? []);
+    setPayments(paymentResult.data ?? []);
+    setError("");
   }, []);
 
   useEffect(() => {
@@ -269,7 +270,7 @@ export default function RoleDashboard({
             {loading ? (
               <p className="empty-state">Loading posts...</p>
             ) : posts.length === 0 ? (
-              <p className="empty-state">No posts yet. Add the first listing below.</p>
+              <p className="empty-state">No results</p>
             ) : (
               <div className="marketplace-post-grid">
                 {posts.map((post) => (

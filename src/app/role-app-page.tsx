@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getOrCreateOwnProfile } from "@/lib/supabase/profiles";
 import type { AppRole, Profile, UserRole } from "@/lib/supabase/database.types";
 import SupabaseSetupNotice from "./supabase-setup-notice";
 import RoleDashboard from "./role-dashboard";
@@ -15,6 +17,21 @@ const rolePaths: Record<UserRole, string> = {
   driver: "/driver",
   admin: "/admin",
 };
+
+function getErrorCode(error: unknown): string | null {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    return typeof error.code === "string" ? error.code : null;
+  }
+  return null;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return typeof error.message === "string" ? error.message : "Unknown Supabase error.";
+  }
+  return "Unknown Supabase error.";
+}
 
 export function ProtectedRoleApp({ role }: { role: AppRole }) {
   const router = useRouter();
@@ -29,31 +46,38 @@ export function ProtectedRoleApp({ role }: { role: AppRole }) {
 
     void (async () => {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
+      if (userError) {
+        if (isAuthSessionMissingError(userError)) {
+          router.replace(`/${role}/login`);
+          return;
+        }
+        throw userError;
+      }
       if (!user) {
         router.replace(`/${role}/login`);
         return;
       }
 
-      const { data: userProfile, error: profileError } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (profileError) throw profileError;
+      const userProfile = await getOrCreateOwnProfile(supabase, user, role);
       if (!active) return;
-      if (!userProfile) {
-        setError("Your account is still being set up. Refresh this page in a moment.");
-        return;
-      }
       if (userProfile.role !== role) {
         router.replace(rolePaths[userProfile.role]);
         return;
       }
       setProfile(userProfile);
     })().catch((loadError: unknown) => {
-      console.error("Could not verify the SIA account profile.", loadError);
-      if (active) setError("We could not verify this account. Please log in again.");
+      const code = getErrorCode(loadError);
+      const detail = getErrorMessage(loadError);
+      console.warn("Could not verify the SIA account profile.", { code, message: detail });
+      if (!active) return;
+
+      if (code === "PGRST205" || code === "42P01") {
+        setError("The Supabase profiles table is missing. Run supabase/schema.sql in the Supabase SQL Editor.");
+      } else if (code === "42501") {
+        setError("Supabase denied access to your profile. Run supabase/schema.sql to apply the profile permissions.");
+      } else {
+        setError(`Could not verify your account: ${detail}`);
+      }
     });
 
     return () => {

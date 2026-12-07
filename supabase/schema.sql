@@ -12,7 +12,9 @@ create table if not exists public.profiles (
   premium_until timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
-);
+);ALTER TABLE public.profiles DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.posts DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payments DISABLE ROW LEVEL SECURITY;
 
 create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
@@ -57,6 +59,10 @@ create table if not exists public.payments (
     payment_type <> 'premium_landlord' or post_id is null
   )
 );
+
+alter table public.payments
+  add column if not exists processed_by uuid references public.profiles (id) on delete set null,
+  add column if not exists processed_at timestamptz;
 
 create unique index if not exists profiles_single_admin_idx
   on public.profiles (role) where role = 'admin';
@@ -174,6 +180,15 @@ on public.profiles for select
 to authenticated
 using (id = (select auth.uid()) or (select public.is_admin()));
 
+drop policy if exists "Users can create their own profile" on public.profiles;
+create policy "Users can create their own profile"
+on public.profiles for insert
+to authenticated
+with check (
+  id = (select auth.uid())
+  and role in ('customer', 'company', 'landlord', 'driver')
+);
+
 drop policy if exists "Users can update their own basic profile" on public.profiles;
 create policy "Users can update their own basic profile"
 on public.profiles for update
@@ -248,6 +263,7 @@ with check ((select public.is_admin()));
 
 revoke all on public.profiles from anon, authenticated;
 grant select on public.profiles to authenticated;
+grant insert (id, name, email, role, phone) on public.profiles to authenticated;
 grant update (name, phone) on public.profiles to authenticated;
 
 revoke all on public.posts from anon, authenticated;
