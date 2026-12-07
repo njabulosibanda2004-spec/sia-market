@@ -6,9 +6,17 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, supabaseSetupMessage } from "@/lib/supabase/config";
-import { getOrCreateOwnProfile } from "@/lib/supabase/profiles";
-import type { UserRole } from "@/lib/supabase/database.types";
+import type { AppRole, UserRole } from "@/lib/supabase/database.types";
 import InstallAppButton from "./install-app-button";
+
+const signupRoles: AppRole[] = ["company", "customer", "driver", "landlord"];
+
+const roleDisplayNames: Record<AppRole, string> = {
+  company: "Company",
+  customer: "Customer",
+  driver: "Driver",
+  landlord: "Landlord",
+};
 
 const roleNames: Record<UserRole, string> = {
   customer: "SIA Customer",
@@ -25,6 +33,22 @@ const rolePaths: Record<UserRole, string> = {
   driver: "/driver",
   admin: "/admin",
 };
+
+function isUserRole(value: string | null | undefined): value is UserRole {
+  return value !== undefined
+    && value !== null
+    && Object.prototype.hasOwnProperty.call(rolePaths, value);
+}
+
+async function getDashboardPath(userId: string): Promise<string> {
+  const { data: profile, error } = await createClient()
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return isUserRole(profile?.role) ? rolePaths[profile.role] : rolePaths.customer;
+}
 
 function getSupabaseErrorCode(error: unknown): string | null {
   if (typeof error === "object" && error !== null && "code" in error) {
@@ -44,6 +68,7 @@ function getErrorMessage(error: unknown): string {
 export default function RoleAuthScreen({ role }: { role: UserRole }) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [selectedRole, setSelectedRole] = useState<AppRole | null>(null);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -67,14 +92,8 @@ export default function RoleAuthScreen({ role }: { role: UserRole }) {
       if (error) throw error;
       if (!user || !active) return;
 
-      const profile = await getOrCreateOwnProfile(
-        supabase,
-        user,
-        role === "admin" ? "customer" : role,
-      );
-      if (active) {
-        router.replace(rolePaths[profile.role]);
-      }
+      const destination = await getDashboardPath(user.id);
+      if (active) router.replace(destination);
     })().catch((loadError: unknown) => {
       const code = getSupabaseErrorCode(loadError);
       const detail = getErrorMessage(loadError);
@@ -93,11 +112,12 @@ export default function RoleAuthScreen({ role }: { role: UserRole }) {
     return () => {
       active = false;
     };
-  }, [configured, role, router]);
+  }, [configured, router]);
 
   function chooseMode(nextMode: "login" | "signup") {
     setMode(nextMode);
     setMessage("");
+    if (nextMode === "signup") setSelectedRole(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -111,30 +131,32 @@ export default function RoleAuthScreen({ role }: { role: UserRole }) {
       const normalizedEmail = email.trim().toLowerCase();
 
       if (mode === "signup") {
+        if (!selectedRole) {
+          setMessage("Choose an account type before creating your account.");
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
           options: {
             data: {
+              full_name: fullName.trim(),
               name: fullName.trim(),
               phone: phone.trim() || null,
-              role,
+              role: selectedRole,
             },
           },
         });
         if (error) throw error;
         if (!data.user) throw new Error("Supabase did not create an account. Please try again.");
         if (data.session) {
-          const { error: signOutError } = await supabase.auth.signOut();
-          if (signOutError) throw signOutError;
+          router.replace(await getDashboardPath(data.user.id));
+          router.refresh();
+          return;
         }
         setPassword("");
         setShowPassword(false);
-        setMessage(
-          role === "admin"
-            ? "Account created. Run the one-time Admin promotion SQL in SETUP.md for this email, then log in."
-            : "Account created. If email confirmation is enabled, confirm your email before logging in.",
-        );
+        setMessage("Account created. Confirm your email if requested, then log in.");
         setMode("login");
         return;
       }
@@ -148,28 +170,7 @@ export default function RoleAuthScreen({ role }: { role: UserRole }) {
         return;
       }
 
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", data.user.id)
-        .maybeSingle();
-      if (profileError) throw profileError;
-      if (!profile) {
-        await supabase.auth.signOut();
-        setMessage("Your account profile is still being set up. Please try again shortly.");
-        return;
-      }
-      if (profile.role !== role) {
-        await supabase.auth.signOut();
-        setMessage(
-          role === "admin" && profile.role === "customer"
-            ? "Admin access is not enabled for this email yet. Follow the Admin setup step in SETUP.md."
-            : `This account belongs to the SIA ${profile.role} app. Sign in there to continue.`,
-        );
-        return;
-      }
-
-      router.replace(rolePaths[profile.role]);
+      router.replace(await getDashboardPath(data.user.id));
       router.refresh();
     } catch (authError) {
       console.error("Could not complete Supabase authentication.", authError);
@@ -231,17 +232,44 @@ export default function RoleAuthScreen({ role }: { role: UserRole }) {
           </button>
         </div>
         <div className="auth-brand-mark"><ShieldCheck size={24} aria-hidden="true" /></div>
-        <p className="auth-eyebrow">{roleNames[role]}</p>
+        <p className="auth-eyebrow">
+          {mode === "signup"
+            ? selectedRole ? `SIA ${roleDisplayNames[selectedRole]}` : "SIA MARKET"
+            : roleNames[role]}
+        </p>
         <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
         <p className="auth-description">
           {mode === "login"
             ? "Log in with the email and password for this SIA app."
-            : `Create a ${role} account for SIA MARKET.`}
+            : selectedRole
+              ? `Create a ${roleDisplayNames[selectedRole].toLowerCase()} account for SIA MARKET.`
+              : "Choose your account type, then create your SIA MARKET account."}
         </p>
         {!configured && <p className="supabase-setup-notice">{supabaseSetupMessage}</p>}
         <form className="auth-form" onSubmit={submit}>
           {mode === "signup" && (
             <>
+              <fieldset className="auth-role-selector">
+                <legend>Account type <span>Required</span></legend>
+                <div className="auth-role-options">
+                  {signupRoles.map((signupRole) => (
+                    <label
+                      className={`auth-role-choice${selectedRole === signupRole ? " selected" : ""}`}
+                      key={signupRole}
+                    >
+                      <input
+                        checked={selectedRole === signupRole}
+                        name="signup-role"
+                        onChange={() => setSelectedRole(signupRole)}
+                        required
+                        type="radio"
+                        value={signupRole}
+                      />
+                      <span>{roleDisplayNames[signupRole]}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <label>
                 Full Name
                 <input

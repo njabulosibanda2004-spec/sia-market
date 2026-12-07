@@ -1,10 +1,9 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import type { AppRole, Database, Profile } from "./database.types";
+import type { Database, Profile } from "./database.types";
 
 export async function getOrCreateOwnProfile(
   supabase: SupabaseClient<Database>,
   user: User,
-  role: AppRole,
 ): Promise<Profile> {
   const { data: profile, error } = await supabase
     .from("profiles")
@@ -29,7 +28,7 @@ export async function getOrCreateOwnProfile(
       id: user.id,
       name,
       email: user.email,
-      role,
+      role: "customer",
       phone,
     })
     .select("*")

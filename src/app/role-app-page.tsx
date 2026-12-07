@@ -58,7 +58,7 @@ export function ProtectedRoleApp({ role }: { role: AppRole }) {
         return;
       }
 
-      const userProfile = await getOrCreateOwnProfile(supabase, user, role);
+      const userProfile = await getOrCreateOwnProfile(supabase, user);
       if (!active) return;
       if (userProfile.role !== role) {
         router.replace(rolePaths[userProfile.role]);
