@@ -1,380 +1,284 @@
 "use client";
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Building2, House, Package, Truck } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import { uploadPostImage } from "@/lib/supabase/media";
-import type {
-  AppRole,
-  Payment,
-  PaymentMethod,
-  PaymentType,
-  Post,
-  Profile,
-  PostType,
-} from "@/lib/supabase/database.types";
-import InstallAppButton from "./install-app-button";
+import { type FormEvent, useState } from "react";
+import { ArrowLeft, Building2, House, MapPin, Package, Truck } from "lucide-react";
+import { createOrder, type DemoListing, type DemoOrder, type DemoRole } from "@/lib/demo-store";
+import { useDemoData } from "@/lib/use-demo-data";
+import { formatPrice, ListingMarketplace } from "./listing-marketplace";
 import LogoutButton from "./logout-button";
-import PostEditor, { type PostDraft } from "./post-editor";
 
-const appNames: Record<AppRole, string> = {
-  customer: "SIA Customer",
-  company: "SIA Company",
-  landlord: "SIA Landlord",
-  driver: "SIA Driver",
+const roleTitles: Record<DemoRole, string> = {
+  customer: "Customer Marketplace",
+  landlord: "Landlord Dashboard",
+  driver: "Driver Dashboard",
+  company: "Company Dashboard",
 };
 
-const roleLabels: Record<AppRole, string> = {
-  customer: "Customer",
-  company: "Company",
-  landlord: "Landlord",
-  driver: "Driver",
+const roleIcons: Record<DemoRole, typeof House> = {
+  customer: Package,
+  landlord: House,
+  driver: Truck,
+  company: Building2,
 };
 
-const roleInitials: Record<AppRole, string> = {
-  customer: "C",
-  company: "S",
-  landlord: "H",
-  driver: "D",
-};
-
-const defaultPostType: Record<AppRole, PostType> = {
-  customer: "product",
-  company: "product",
-  landlord: "property",
-  driver: "driver",
-};
-
-function getPostIcon(role: AppRole) {
-  if (role === "landlord") return <House size={18} aria-hidden="true" />;
-  if (role === "driver") return <Truck size={18} aria-hidden="true" />;
-  if (role === "company") return <Package size={18} aria-hidden="true" />;
-  return <Building2 size={18} aria-hidden="true" />;
-}
-
-function PaymentRequestForm({
-  userId,
-  paymentType,
-  postId,
-  onSaved,
-  onCancel,
+function OrderCard({
+  order,
+  action,
+  actionLabel,
 }: {
-  userId: string;
-  paymentType: PaymentType;
-  postId: string | null;
-  onSaved: () => void;
-  onCancel: () => void;
+  order: DemoOrder;
+  action?: () => void;
+  actionLabel?: string;
 }) {
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<PaymentMethod>("paynow");
-  const [reference, setReference] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setBusy(true);
-    try {
-      const { error: insertError } = await createClient().from("payments").insert({
-        user_id: userId,
-        amount: Number(amount),
-        method,
-        payment_type: paymentType,
-        post_id: postId,
-        payment_reference: reference.trim() || null,
-        status: "pending",
-      });
-      if (insertError) throw insertError;
-      onSaved();
-    } catch (requestError) {
-      console.error("Could not save the payment request.", requestError);
-      setError("Could not submit this request. Check the details and try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <form className="payment-request-form" onSubmit={submit}>
-      <label>
-        Amount paid
-        <input min="0.01" required step="0.01" type="number" value={amount} onChange={(event) => setAmount(event.target.value)} />
-      </label>
-      <label>
-        Payment method
-        <select
-          value={method}
-          onChange={(event) => setMethod(event.target.value === "ecocash" ? "ecocash" : "paynow")}
-        >
-          <option value="paynow">Paynow</option>
-          <option value="ecocash">EcoCash</option>
-        </select>
-      </label>
-      <label>
-        Transaction reference (optional)
-        <input maxLength={120} value={reference} onChange={(event) => setReference(event.target.value)} />
-      </label>
-      <p>Pay outside the app, then submit your reference. An Admin verifies the payment before activating it.</p>
-      {error && <p className="role-error" role="alert">{error}</p>}
-      <div className="listing-editor-actions">
-        <button className="admin-logout-button" onClick={onCancel} type="button">Cancel</button>
-        <button className="admin-login-submit" disabled={busy} type="submit">
-          {busy ? "Submitting..." : "Submit for approval"}
-        </button>
+    <article className="portfolio-order-card">
+      <div className="portfolio-order-icon"><House size={18} aria-hidden="true" /></div>
+      <div className="portfolio-order-main">
+        <strong>{order.listing_title}</strong>
+        <small>Order {order.id.slice(-8)} · {new Date(order.created_at).toLocaleDateString()}</small>
       </div>
-    </form>
+      <span className={`portfolio-status status-${order.status}`}>{order.status}</span>
+      <strong className="portfolio-order-total">{formatPrice(order.total)}</strong>
+      {action && actionLabel && (
+        <button className="portfolio-button portfolio-button-secondary" onClick={action} type="button">
+          {actionLabel}
+        </button>
+      )}
+    </article>
   );
 }
 
-export default function RoleDashboard({
-  role,
-  profile,
-}: {
-  role: AppRole;
-  profile: Profile;
-}) {
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+function EmptyState({ children }: { children: React.ReactNode }) {
+  return <p className="portfolio-empty-state">{children}</p>;
+}
+
+export default function RoleDashboard({ role }: { role: DemoRole }) {
+  const { user, listings, orders, ready, error, setError, updateListings, updateOrders } = useDemoData(role);
   const [notice, setNotice] = useState("");
-  const [editingPost, setEditingPost] = useState<Post | null>(null);
-  const [paymentForm, setPaymentForm] = useState<{ type: PaymentType; postId: string | null } | null>(null);
+  const [showAddListing, setShowAddListing] = useState(false);
+  const [listingTitle, setListingTitle] = useState("");
+  const [listingCategory, setListingCategory] = useState<DemoListing["category"]>("house");
+  const [listingPrice, setListingPrice] = useState("");
+  const [listingLocation, setListingLocation] = useState("");
+  const [listingDescription, setListingDescription] = useState("");
+  const [listingImage, setListingImage] = useState("");
+  const Icon = roleIcons[role];
 
-  const refresh = useCallback(async () => {
-    const supabase = createClient();
-    const [postResult, paymentResult] = await Promise.all([
-      supabase.from("posts").select("*").order("created_at", { ascending: false }),
-      supabase.from("payments").select("*").order("created_at", { ascending: false }),
-    ]);
-    if (postResult.error) throw postResult.error;
-    if (paymentResult.error) throw paymentResult.error;
-    setPosts(postResult.data ?? []);
-    setPayments(paymentResult.data ?? []);
-    setError("");
-  }, []);
+  if (!ready || !user) {
+    return <main className="app-loading">Loading your SIA Market demo...</main>;
+  }
 
-  useEffect(() => {
-    let active = true;
-    void Promise.resolve()
-      .then(() => {
-        if (!active) return;
-        return refresh()
-          .catch((loadError: unknown) => {
-            console.error("Could not load SIA marketplace data.", loadError);
-            if (active) setError("Could not load marketplace data. Please refresh and try again.");
-          })
-          .finally(() => {
-            if (active) setLoading(false);
-          });
-      });
-    return () => {
-      active = false;
+  const activeUser = user;
+  const myListings = listings.filter((listing) => listing.owner_id === activeUser.id);
+  const myOrders = orders.filter((order) => {
+    if (role === "customer") return order.customer_id === activeUser.id;
+    if (role === "landlord") return order.landlord_id === activeUser.id;
+    if (role === "driver") return order.driver_id === activeUser.id;
+    return order.company_id === activeUser.id;
+  });
+  const availableJobs = role === "driver"
+    ? orders.filter((order) => order.status === "pending" && order.driver_id === null)
+    : [];
+  const revenue = myOrders.reduce((sum, order) => sum + order.total, 0);
+
+  function placeOrder(listing: DemoListing) {
+    const newOrder = createOrder(listing, activeUser);
+    if (updateOrders([newOrder, ...orders])) {
+      setNotice(`Order placed for “${listing.title}”.`);
+      setError("");
+    }
+  }
+
+  function updateOrder(orderId: string, updates: Partial<DemoOrder>, successMessage: string) {
+    const nextOrders = orders.map((order) => (
+      order.id === orderId ? { ...order, ...updates } : order
+    ));
+    if (updateOrders(nextOrders)) {
+      setNotice(successMessage);
+      setError("");
+    }
+  }
+
+  function addListing(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const newListing: DemoListing = {
+      id: `listing-${window.crypto.randomUUID()}`,
+      title: listingTitle.trim(),
+      category: listingCategory,
+      price: Number(listingPrice),
+      location: listingLocation.trim(),
+      description: listingDescription.trim(),
+      image: listingImage.trim() || "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=85",
+      owner_id: activeUser.id,
+      landlord_name: activeUser.name,
     };
-  }, [refresh]);
-
-  async function savePost(draft: PostDraft, image: File | null) {
-    setBusy(true);
+    if (!updateListings([newListing, ...listings])) return;
+    setShowAddListing(false);
+    setListingTitle("");
+    setListingPrice("");
+    setListingLocation("");
+    setListingDescription("");
+    setListingImage("");
+    setNotice("Your listing has been added.");
     setError("");
-    setNotice("");
-    try {
-      const supabase = createClient();
-      const imageUrl = image ? await uploadPostImage(supabase, profile.id, image) : draft.image_url;
-      const values = { ...draft, image_url: imageUrl, owner_id: profile.id };
-      const result = editingPost
-        ? await supabase.from("posts").update(values).eq("id", editingPost.id).eq("owner_id", profile.id)
-        : await supabase.from("posts").insert(values);
-      if (result.error) throw result.error;
-      setEditingPost(null);
-      setNotice(editingPost ? "Post updated." : "Post added.");
-      await refresh();
-    } catch (saveError) {
-      console.error("Could not save this post.", saveError);
-      setError(saveError instanceof Error ? saveError.message : "Could not save this post.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function deletePost(post: Post) {
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const { error: deleteError } = await createClient()
-        .from("posts")
-        .delete()
-        .eq("id", post.id)
-        .eq("owner_id", profile.id);
-      if (deleteError) throw deleteError;
-      setNotice("Post deleted.");
-      await refresh();
-    } catch (deleteError) {
-      console.error("Could not delete this post.", deleteError);
-      setError("Could not delete this post. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function paymentSubmitted() {
-    setPaymentForm(null);
-    setNotice("Payment request submitted. An Admin will review it.");
-    await refresh();
   }
 
   return (
-    <main className={`app-shell role-shell role-${role}`}>
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">{roleInitials[role]}</div>
-          <strong>{appNames[role].toUpperCase()}</strong>
-        </div>
-        <nav>
-          <Link className="role-home-link" href="/download">
-            <Building2 size={18} aria-hidden="true" />
-            <span>All apps</span>
-          </Link>
+    <main className={`portfolio-dashboard role-${role}`}>
+      <header className="portfolio-dashboard-header">
+        <Link aria-label="SIA Market home" className="portfolio-brand" href="/">
+          <span className="portfolio-brand-mark">S</span>
+          <span>SIA <b>MARKET</b></span>
+        </Link>
+        <nav className="portfolio-dashboard-nav" aria-label="Dashboard navigation">
+          <Link href="/customer"><Package size={16} aria-hidden="true" />Customer</Link>
+          <Link href="/landlord"><House size={16} aria-hidden="true" />Landlord</Link>
+          <Link href="/driver"><Truck size={16} aria-hidden="true" />Driver</Link>
+          <Link href="/company"><Building2 size={16} aria-hidden="true" />Company</Link>
         </nav>
-        <div className="sidebar-user">
-          <div className="avatar">{profile.name.slice(0, 2).toUpperCase()}</div>
-          <div><b>{profile.name}</b><small>{roleLabels[role]} account</small></div>
+        <div className="portfolio-account-actions">
+          <span className="portfolio-account-name">{user.name}</span>
+          <LogoutButton />
         </div>
-      </aside>
+      </header>
 
-      <section className="content">
-        <header className="topbar">
-          <div>
-            <p>Welcome, {profile.name}</p>
-            <h1>{appNames[role]}</h1>
-          </div>
-          <div className="role-top-actions">
-            <InstallAppButton appName={appNames[role]} />
-            <LogoutButton redirectTo={`/${role}/login`} />
-          </div>
-        </header>
+      <section className="portfolio-dashboard-content">
+        <Link className="portfolio-back-link" href="/"><ArrowLeft size={15} aria-hidden="true" />Browse marketplace</Link>
+        <div className="portfolio-dashboard-title">
+          <div className="portfolio-dashboard-icon"><Icon size={22} aria-hidden="true" /></div>
+          <div><p>SIA MARKET · {role.toUpperCase()}</p><h1>{roleTitles[role]}</h1></div>
+          {role === "landlord" && (
+            <button className="portfolio-button" onClick={() => setShowAddListing(true)} type="button">Add Listing</button>
+          )}
+        </div>
+        {error && <p className="portfolio-feedback portfolio-feedback-error" role="alert">{error}</p>}
+        {notice && <p className="portfolio-feedback" role="status">{notice}</p>}
 
-        <div className="role-view">
-          {error && <p className="role-error" role="alert">{error}</p>}
-          {notice && <p className="admin-success-message" role="status">{notice}</p>}
-
-          <section className="marketplace-section">
-            <header className="data-panel-heading">
-              <span>{getPostIcon(role)}</span>
-              <div><h2>Marketplace posts</h2><small>Public listings from SIA MARKET</small></div>
-            </header>
-            {loading ? (
-              <p className="empty-state">Loading posts...</p>
-            ) : posts.length === 0 ? (
-              <p className="empty-state">No results</p>
-            ) : (
-              <div className="marketplace-post-grid">
-                {posts.map((post) => (
-                  <article className="marketplace-post-card" key={post.id}>
-                    {post.image_url && <Image alt="" height={400} loading="lazy" src={post.image_url} unoptimized width={600} />}
-                    <div className="marketplace-post-body">
-                      <span className={`admin-role-badge role-${post.type}`}>{post.type}</span>
-                      <h3>{post.title}</h3>
-                      <strong>{post.price.toFixed(2)}</strong>
-                      {post.location && <small>{post.location}</small>}
-                      {post.description && <p>{post.description}</p>}
-                      {post.is_boosted && post.boost_expires_at && (
-                        <small>Boosted until {new Date(post.boost_expires_at).toLocaleDateString()}</small>
-                      )}
-                    </div>
-                    <div className="marketplace-post-actions">
-                      {post.owner_id === profile.id && (
-                        <>
-                          <button className="admin-logout-button" disabled={busy} onClick={() => setEditingPost(post)} type="button">Edit</button>
-                          <button className="admin-delete-button" disabled={busy} onClick={() => void deletePost(post)} type="button">Delete</button>
-                          <button className="admin-logout-button" disabled={busy} onClick={() => setPaymentForm({ type: "listing_boost", postId: post.id })} type="button">
-                            Boost listing
-                          </button>
-                        </>
-                      )}
-                    </div>
-                    {paymentForm?.postId === post.id && (
-                      <PaymentRequestForm
-                        userId={profile.id}
-                        paymentType="listing_boost"
-                        postId={post.id}
-                        onSaved={() => void paymentSubmitted()}
-                        onCancel={() => setPaymentForm(null)}
-                      />
-                    )}
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="dashboard-work-grid">
-            <section className="admin-dashboard-section">
-              <h2>{editingPost ? "Edit post" : "Create a post"}</h2>
-              <p>Create a listing in your own account. Only you and Admin can edit or remove it.</p>
-              <PostEditor
-                key={editingPost?.id ?? "new-post"}
-                initialPost={editingPost ?? undefined}
-                defaultType={defaultPostType[role]}
-                busy={busy}
-                onSave={savePost}
-                onCancel={editingPost ? () => setEditingPost(null) : undefined}
-              />
+        {role === "customer" && (
+          <>
+            <section className="portfolio-dashboard-section">
+              <div className="portfolio-section-heading"><div><p>EXPLORE HARARE & BULAWAYO</p><h2>Marketplace</h2></div></div>
+              <ListingMarketplace listings={listings} onPlaceOrder={placeOrder} user={user} />
             </section>
+            <section className="portfolio-dashboard-section">
+              <div className="portfolio-section-heading"><div><p>YOUR ACCOUNT</p><h2>My Orders</h2></div><span>{myOrders.length} orders</span></div>
+              {myOrders.length ? myOrders.map((order) => <OrderCard key={order.id} order={order} />) : <EmptyState>No orders yet.</EmptyState>}
+            </section>
+          </>
+        )}
 
-            <section className="admin-dashboard-section">
-              <div className="admin-users-heading">
-                <div>
-                  <h2>Your payment requests</h2>
-                  <p>{payments.length} requests</p>
-                </div>
-                {role === "landlord" && (
-                  <button className="admin-logout-button" onClick={() => setPaymentForm({ type: "premium_landlord", postId: null })} type="button">
-                    Request Premium
-                  </button>
-                )}
-              </div>
-              {role === "landlord" && profile.premium_until && (
-                <p className="premium-status">
-                  Premium is active until {new Date(profile.premium_until).toLocaleDateString()}.
-                </p>
-              )}
-              {paymentForm?.type === "premium_landlord" && (
-                <PaymentRequestForm
-                  userId={profile.id}
-                  paymentType="premium_landlord"
-                  postId={null}
-                  onSaved={() => void paymentSubmitted()}
-                  onCancel={() => setPaymentForm(null)}
-                />
-              )}
-              {payments.length === 0 ? (
-                <p className="empty-state">No payment requests yet.</p>
-              ) : (
-                <ul className="payment-list">
-                  {payments.map((payment) => (
-                    <li key={payment.id}>
-                      <div>
-                        <strong>{payment.payment_type === "listing_boost" ? "Listing boost" : "Premium Landlord"}</strong>
-                        <small>{payment.method === "paynow" ? "Paynow" : "EcoCash"} · {payment.payment_reference || "No reference"} · {new Date(payment.created_at).toLocaleDateString()}</small>
+        {role === "landlord" && (
+          <>
+            <section className="portfolio-dashboard-section">
+              <div className="portfolio-section-heading"><div><p>YOUR PROPERTIES</p><h2>My Listings</h2></div><span>{myListings.length} listings</span></div>
+              {myListings.length ? (
+                <div className="portfolio-listing-grid portfolio-owned-listings">
+                  {myListings.map((listing) => (
+                    <article className="portfolio-listing-card" key={listing.id}>
+                      <div className="portfolio-listing-image"><Image alt={listing.title} height={420} loading="lazy" src={listing.image} unoptimized width={640} /><span>{listing.category}</span></div>
+                      <div className="portfolio-listing-content">
+                        <p className="portfolio-listing-location"><MapPin size={14} aria-hidden="true" />{listing.location}</p>
+                        <h3>{listing.title}</h3>
+                        <div className="portfolio-listing-footer"><strong>{formatPrice(listing.price)}<small>{listing.category === "stand" ? " · once-off" : " · monthly"}</small></strong></div>
                       </div>
-                      <span className={`payment-status status-${payment.status}`}>{payment.status}</span>
-                    </li>
+                    </article>
                   ))}
-                </ul>
-              )}
+                </div>
+              ) : <EmptyState>No listings yet. Use Add Listing to publish your first property.</EmptyState>}
             </section>
-          </section>
+            <section className="portfolio-dashboard-section">
+              <div className="portfolio-section-heading"><div><p>PROPERTY ACTIVITY</p><h2>My Orders</h2></div><span>{myOrders.length} orders</span></div>
+              {myOrders.length ? myOrders.map((order) => (
+                <OrderCard
+                  action={order.status === "pending"
+                    ? () => updateOrder(order.id, { status: "confirmed" }, "Order confirmed.")
+                    : undefined}
+                  actionLabel={order.status === "pending" ? "Confirm" : undefined}
+                  key={order.id}
+                  order={order}
+                />
+              )) : <EmptyState>No orders yet.</EmptyState>}
+            </section>
+          </>
+        )}
 
-          <p className="data-privacy-note">
-            Your account and payment requests are protected by Supabase Auth and Row Level Security.
-          </p>
-        </div>
+        {role === "driver" && (
+          <>
+            <section className="portfolio-dashboard-section">
+              <div className="portfolio-section-heading"><div><p>ASSIGNED TO YOU</p><h2>My Deliveries</h2></div><span>{myOrders.length} deliveries</span></div>
+              {myOrders.length ? myOrders.map((order) => (
+                <OrderCard
+                  action={order.status !== "delivered"
+                    ? () => updateOrder(order.id, { status: "delivered" }, "Delivery marked as delivered.")
+                    : undefined}
+                  actionLabel={order.status !== "delivered" ? "Mark delivered" : undefined}
+                  key={order.id}
+                  order={order}
+                />
+              )) : <EmptyState>No deliveries yet.</EmptyState>}
+            </section>
+            <section className="portfolio-dashboard-section">
+              <div className="portfolio-section-heading"><div><p>OPEN REQUESTS</p><h2>Available Jobs</h2></div><span>{availableJobs.length} jobs</span></div>
+              {availableJobs.length ? availableJobs.map((order) => (
+                <OrderCard
+                  action={() => updateOrder(order.id, { driver_id: user.id, status: "confirmed" }, "Job accepted. It is now in My Deliveries.")}
+                  actionLabel="Accept job"
+                  key={order.id}
+                  order={order}
+                />
+              )) : <EmptyState>No available jobs right now.</EmptyState>}
+            </section>
+          </>
+        )}
+
+        {role === "company" && (
+          <>
+            <section className="portfolio-stats-grid" aria-label="Company order statistics">
+              <article><span>Total orders</span><strong>{myOrders.length}</strong></article>
+              <article><span>Revenue</span><strong>{formatPrice(revenue)}</strong></article>
+              <article><span>Pending orders</span><strong>{myOrders.filter((order) => order.status === "pending").length}</strong></article>
+            </section>
+            <section className="portfolio-dashboard-section">
+              <div className="portfolio-section-heading"><div><p>COMPANY ACTIVITY</p><h2>My Orders</h2></div><span>{myOrders.length} orders</span></div>
+              {myOrders.length ? myOrders.map((order) => <OrderCard key={order.id} order={order} />) : <EmptyState>No orders yet.</EmptyState>}
+            </section>
+          </>
+        )}
       </section>
+
+      {showAddListing && (
+        <div className="portfolio-modal-backdrop" onClick={() => setShowAddListing(false)} role="presentation">
+          <section
+            aria-labelledby="add-listing-title"
+            aria-modal="true"
+            className="portfolio-modal"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+          >
+            <h2 id="add-listing-title">Add a listing</h2>
+            <form className="portfolio-form" onSubmit={addListing}>
+              <label>Listing title<input maxLength={100} onChange={(event) => setListingTitle(event.target.value)} required value={listingTitle} /></label>
+              <div className="portfolio-form-row">
+                <label>Type
+                  <select onChange={(event) => setListingCategory(event.target.value as DemoListing["category"])} value={listingCategory}>
+                    <option value="house">House</option><option value="room">Room</option><option value="stand">Stand</option>
+                  </select>
+                </label>
+                <label>Price (USD)<input min="1" onChange={(event) => setListingPrice(event.target.value)} required type="number" value={listingPrice} /></label>
+              </div>
+              <label>Location<input maxLength={100} onChange={(event) => setListingLocation(event.target.value)} placeholder="e.g. Avondale, Harare" required value={listingLocation} /></label>
+              <label>Description<textarea maxLength={500} onChange={(event) => setListingDescription(event.target.value)} rows={3} value={listingDescription} /></label>
+              <label>Image URL (optional)<input onChange={(event) => setListingImage(event.target.value)} type="url" value={listingImage} /></label>
+              <div className="portfolio-modal-actions">
+                <button className="portfolio-button portfolio-button-secondary" onClick={() => setShowAddListing(false)} type="button">Cancel</button>
+                <button className="portfolio-button" type="submit">Add Listing</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

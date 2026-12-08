@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import RoleAuthScreen from "../role-auth-screen";
 
 export default function LoginPage() {
-  redirect("/admin/login");
+  return <RoleAuthScreen role="customer" />;
 }

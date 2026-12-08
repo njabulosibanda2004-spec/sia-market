@@ -1,5 +1,5 @@
-import DownloadHubPage from "./download-hub";
+import MarketplacePage from "./marketplace-page";
 
 export default function HomePage() {
-  return <DownloadHubPage />;
+  return <MarketplacePage />;
 }
